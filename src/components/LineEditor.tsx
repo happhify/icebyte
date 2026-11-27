@@ -1,8 +1,12 @@
 import { site } from '../config/site'
 import {
   ORDER_LIMITS,
+  bundleHasChoiceSurcharge,
   formatRupiah,
+  getBundlePrice,
+  getChoiceSurcharge,
   getLineTotal,
+  getProductPriceRange,
   getOptionFields,
   isItemDeliverable,
 } from '../lib/order'
@@ -60,17 +64,22 @@ export function LineEditor({ line, index, errors, canRemove, onChange, onRemove 
           >
             <option value="">{site.bundles.length > 0 ? 'Pilih menu atau bundle…' : 'Pilih menu…'}</option>
             <optgroup label="Menu">
-              {site.products.map((p) => (
-                <option key={p.id} value={`product:${p.id}`}>
-                  {p.name} — {formatRupiah(p.price)}
-                </option>
-              ))}
+              {site.products.map((p) => {
+                const { min, max } = getProductPriceRange(p)
+                return (
+                  <option key={p.id} value={`product:${p.id}`}>
+                    {p.name} — {max > min ? 'mulai ' : ''}
+                    {formatRupiah(min)}
+                  </option>
+                )
+              })}
             </optgroup>
             {site.bundles.length > 0 ? (
               <optgroup label="Bundle">
                 {site.bundles.map((b) => (
                   <option key={b.id} value={`bundle:${b.id}`}>
-                    {b.name} (bundle) — {formatRupiah(b.price)}
+                    {b.name} (bundle) — {bundleHasChoiceSurcharge(b) ? 'mulai ' : ''}
+                    {formatRupiah(getBundlePrice(b))}
                   </option>
                 ))}
               </optgroup>
@@ -139,11 +148,15 @@ export function LineEditor({ line, index, errors, canRemove, onChange, onRemove 
                   aria-describedby={describedBy(error && `${id}-error`)}
                 >
                   <option value="">Pilih {field.group.label.toLowerCase()}…</option>
-                  {field.group.choices.map((choice) => (
-                    <option key={choice} value={choice}>
-                      {choice}
-                    </option>
-                  ))}
+                  {field.group.choices.map((choice) => {
+                    const extra = getChoiceSurcharge(field.product, field.group, choice)
+                    return (
+                      <option key={choice} value={choice}>
+                        {choice}
+                        {extra !== 0 ? ` (${extra > 0 ? '+' : '−'}${formatRupiah(Math.abs(extra))})` : ''}
+                      </option>
+                    )
+                  })}
                 </select>
                 <FieldError id={`${id}-error`}>{error}</FieldError>
               </div>

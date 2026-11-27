@@ -1,6 +1,16 @@
 import { site } from '../config/site'
+import { getBatchMethods, getNextBatch, getOpenBatch, getPickupLocation } from '../lib/order'
 import { Reveal } from './Reveal'
 import { SectionHeading } from './SectionHeading'
+
+// Langkah terakhir mengikuti batch yang sedang buka (atau batch berikutnya).
+const currentBatch = getOpenBatch() ?? getNextBatch()
+const currentMethods = getBatchMethods(currentBatch)
+const finalStep = currentMethods.includes('delivery')
+  ? currentMethods.includes('pickup')
+    ? 'tinggal ambil atau tunggu pesananmu diantar!'
+    : 'tunggu pesananmu diantar!'
+  : `tinggal ambil pesananmu di ${getPickupLocation(currentBatch)}!`
 
 const STEPS = [
   {
@@ -15,7 +25,7 @@ const STEPS = [
   },
   {
     title: 'Bayar & kirim bukti',
-    body: `Bayar pakai ${site.payment.methods.join(' atau ')} sesuai total, lalu kirim screenshot buktinya ke WhatsApp admin. Setelah dicek admin, ${site.fulfillmentMethods.includes('pickup') ? 'tinggal ambil pesananmu!' : 'tunggu pesananmu diantar!'}`,
+    body: `Bayar pakai ${site.payment.methods.join(' atau ')} sesuai total, lalu kirim screenshot buktinya ke WhatsApp admin. Setelah dicek admin, ${finalStep}`,
     bg: 'bg-coral-light',
   },
 ]

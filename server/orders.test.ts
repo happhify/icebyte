@@ -63,7 +63,7 @@ describe('pesanan dari website', () => {
       batch: 'Batch Test',
       deliveryDate: '2026-10-03',
       status: 'Baru',
-      total: 27000,
+      total: 31000, // Byte Trio Rp27.000 + Matcha & Mangga masing-masing +Rp2.000
       itemsSummary: expect.stringContaining('Byte Trio'),
     })
     expect(o.units).toHaveLength(3)
@@ -166,7 +166,7 @@ describe('pesanan dari chat WA (admin)', () => {
       source: 'Chat WA',
       batch: 'Batch Test',
       deliveryDate: '2026-10-03',
-      total: 27000,
+      total: 31000, // Byte Trio Rp27.000 + Matcha & Mangga masing-masing +Rp2.000
       hasProof: false,
     })
   })

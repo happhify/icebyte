@@ -104,8 +104,12 @@ function parseOrderInput(body: unknown): Parsed<OrderInput> {
 const toOrderLines = (input: OrderInput): OrderLine[] => input.lines.map((line, i) => ({ key: `l${i}`, ...line }))
 
 /** Aturan bisnis dari src/lib/order.ts. `errors.batch` dikembalikan terpisah: publik → 409, admin → diabaikan. */
-function checkBusinessRules(input: OrderInput, now: Date): { errors: OrderErrors; batchError?: string } {
-  const { batch, ...errors } = validateOrder({ ...input, lines: toOrderLines(input) }, now)
+function checkBusinessRules(
+  input: OrderInput,
+  now: Date,
+  target?: PoBatch,
+): { errors: OrderErrors; batchError?: string } {
+  const { batch, ...errors } = validateOrder({ ...input, lines: toOrderLines(input) }, now, target ?? getOpenBatch(now))
   return { errors, batchError: batch }
 }
 
@@ -165,7 +169,7 @@ export async function handleAdminCreate(
   if (!batch) return invalid('Pilih batch yang ada.')
   const parsed = parseOrderInput(body)
   if (!parsed.ok) return parsed.result
-  const { errors } = checkBusinessRules(parsed.value, now)
+  const { errors } = checkBusinessRules(parsed.value, now, batch)
   if (hasErrors(errors)) return invalid('Data pesanan tidak valid.', errors)
   // Bukti bayar opsional untuk pesanan dari chat (admin mungkin belum punya screenshot-nya).
   let proof: Proof | undefined

@@ -1,4 +1,4 @@
-import { METHOD_LABELS, formatDateLong } from '../lib/order'
+import { formatDateLong, getBatchByName, getMethodLabel } from '../lib/order'
 import type { StoredOrder } from '../types'
 import type { ProductionSummary } from './production'
 
@@ -25,10 +25,10 @@ export const ORDER_COLUMNS: { header: string; value: (o: StoredOrder) => CellVal
   { header: 'Waktu', value: (o) => formatWib(o.createdAt) },
   { header: 'Sumber', value: (o) => o.source },
   { header: 'Batch', value: (o) => o.batch },
-  { header: 'Tanggal antar', value: (o) => formatDateLong(o.deliveryDate) },
+  { header: 'Tanggal ambil/antar', value: (o) => formatDateLong(o.deliveryDate) },
   { header: 'Nama', value: (o) => o.name },
   { header: 'No. WA', value: (o) => o.phone },
-  { header: 'Metode', value: (o) => METHOD_LABELS[o.method] },
+  { header: 'Metode', value: (o) => getMethodLabel(o.method, getBatchByName(o.batch)) },
   { header: 'Lokasi', value: (o) => o.address },
   { header: 'Pesanan', value: (o) => o.itemsSummary },
   { header: 'Total', value: (o) => o.total },

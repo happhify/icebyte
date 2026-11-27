@@ -1,5 +1,14 @@
 import { site } from '../config/site'
-import { formatRupiah, getBundleNormalPrice, getBundleSavings, getLineContents, type LineContent } from '../lib/order'
+import {
+  bundleHasChoiceSurcharge,
+  describeChoiceSurcharges,
+  formatRupiah,
+  getBundleNormalPrice,
+  getBundlePrice,
+  getBundleSavings,
+  getLineContents,
+  type LineContent,
+} from '../lib/order'
 import type { ItemKind, Product } from '../types'
 import { IconPlus, IconTruck } from './Icons'
 import { Reveal } from './Reveal'
@@ -16,7 +25,11 @@ function summarizeContents(contents: LineContent[]): { product: Product; qty: nu
   const rows = new Map<string, { product: Product; qty: number; detail: string }>()
   for (const { product, qty, options } of contents) {
     const detail = product.optionGroups
-      .map((group) => options?.[group.id] ?? `${group.label.toLowerCase()} bebas pilih`)
+      .map((group) => {
+        if (options?.[group.id]) return options[group.id]
+        const surcharges = describeChoiceSurcharges(product, group)
+        return `${group.label.toLowerCase()} bebas pilih${surcharges ? ` (${surcharges})` : ''}`
+      })
       .join(', ')
     const key = `${product.id}\u0000${detail}`
     const row = rows.get(key)
@@ -55,6 +68,8 @@ export function Bundles({ onAdd }: BundlesProps) {
             const pickupOnly = contents.filter(({ product }) => !product.deliverable)
             const normal = getBundleNormalPrice(bundle)
             const savings = getBundleSavings(bundle)
+            const price = getBundlePrice(bundle)
+            const priceFrom = bundleHasChoiceSurcharge(bundle)
 
             return (
               <li key={bundle.id}>
@@ -95,7 +110,8 @@ export function Bundles({ onAdd }: BundlesProps) {
                       ) : null}
                       <span className="font-display text-3xl font-bold">
                         <span className="sr-only">Harga bundle </span>
-                        {formatRupiah(bundle.price)}
+                        {priceFrom ? <span className="font-mono text-sm font-bold text-cocoa">mulai </span> : null}
+                        {formatRupiah(price)}
                       </span>
                     </p>
                     <button

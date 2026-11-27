@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IconClose } from '../components/Icons'
-import { METHOD_LABELS, ORDER_STATUSES, formatRupiah, normalizePhone } from '../lib/order'
+import { ORDER_STATUSES, formatRupiah, getBatchByName, getMethodLabel, normalizePhone } from '../lib/order'
 import type { OrderStatus, StoredOrder } from '../types'
 import { formatWib } from './excel'
 
@@ -43,7 +43,8 @@ const WhatsAppLink = ({ phone }: { phone: string }) => (
   </a>
 )
 
-const location = (o: StoredOrder) => (o.method === 'delivery' ? o.address : METHOD_LABELS[o.method])
+const location = (o: StoredOrder) =>
+  o.method === 'delivery' ? o.address : getMethodLabel(o.method, getBatchByName(o.batch))
 
 const DeleteButton = ({ order, onDelete }: { order: StoredOrder } & Pick<OrderTableProps, 'onDelete'>) => (
   <button

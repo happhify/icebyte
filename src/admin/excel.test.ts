@@ -16,7 +16,7 @@ describe('Excel: sheet Pesanan', () => {
       }),
     ])
     expect(rows[0]).toEqual([
-      'ID', 'Waktu', 'Sumber', 'Batch', 'Tanggal antar', 'Nama', 'No. WA', 'Metode', 'Lokasi',
+      'ID', 'Waktu', 'Sumber', 'Batch', 'Tanggal ambil/antar', 'Nama', 'No. WA', 'Metode', 'Lokasi',
       'Pesanan', 'Total', 'Catatan', 'Admin', 'Status', 'Bukti bayar',
     ])
     expect(rows[1].slice(0, 2)).toEqual(['IB-1031-AAAA', '01/11/2026 00:05'])

@@ -10,6 +10,7 @@ import {
   createOrderId,
   formatRupiah,
   getBundleNormalPrice,
+  getBundlePrice,
   getBundleSavings,
   getDeliveryConflict,
   getLineTotal,
@@ -19,6 +20,8 @@ import {
   parseISODate,
   getOptionFields,
   getPackagingNotes,
+  getProductPriceRange,
+  getUnitPrice,
   getProductionUnits,
   hasErrors,
   normalizePhone,
@@ -184,6 +187,58 @@ describe('hitung total', () => {
   })
 })
 
+describe('harga khusus per varian', () => {
+  const PREMIUM = 'Matcha'
+  const premium = () => product('sandwich').optionGroups[0].prices?.[PREMIUM] ?? 0
+  const extra = () => premium() - product('sandwich').price
+
+  it('config: Matcha & Mangga Rp12.000, rasa lain harga dasar', () => {
+    const rasa = product('sandwich').optionGroups[0]
+    expect(rasa.prices).toEqual({ Matcha: 12000, Mangga: 12000 })
+    expect(getProductPriceRange(product('sandwich'))).toEqual({ min: product('sandwich').price, max: 12000 })
+  })
+
+  it('produk satuan memakai harga rasa terpilih', () => {
+    const matcha = line({ kind: 'product', itemId: 'sandwich', qty: 2, options: { 'sandwich.rasa': PREMIUM } })
+    expect(getUnitPrice(matcha)).toBe(premium())
+    expect(getLineTotal(matcha)).toBe(premium() * 2)
+    expect(getUnitPrice(gabinLine())).toBe(product('sandwich').price)
+  })
+
+  it('bundle bebas pilih: harga bundle + selisih tiap rasa premium', () => {
+    const pick3 = line({
+      kind: 'bundle',
+      itemId: TEST_PICK3.id,
+      qty: 2,
+      options: { 'sandwich-1.rasa': PREMIUM, 'sandwich-2.rasa': 'Mangga', 'sandwich-3.rasa': 'Cokelat' },
+    })
+    expect(getUnitPrice(pick3)).toBe(TEST_PICK3.price + extra() * 2)
+    expect(getLineTotal(pick3)).toBe((TEST_PICK3.price + extra() * 2) * 2)
+    expect(getBundlePrice(TEST_PICK3)).toBe(TEST_PICK3.price)
+  })
+
+  it('bundle dengan rasa premium tetap: harga & harga normal ikut naik', () => {
+    const fixed: Bundle = {
+      id: 'fixed-premium-test',
+      name: 'Fixed Premium Test',
+      description: 'Bundle contoh berisi rasa premium tetap.',
+      price: 20000,
+      items: [
+        { productId: 'sandwich', qty: 1, options: { rasa: PREMIUM } },
+        { productId: 'sandwich', qty: 1, options: { rasa: 'Cokelat' } },
+      ],
+    }
+    site.bundles.push(fixed)
+    try {
+      expect(getBundlePrice(fixed)).toBe(20000 + extra())
+      expect(getBundleNormalPrice(fixed)).toBe(premium() + product('sandwich').price)
+      expect(getBundleSavings(fixed)).toBe(premium() + product('sandwich').price - (20000 + extra()))
+    } finally {
+      site.bundles.splice(site.bundles.indexOf(fixed), 1)
+    }
+  })
+})
+
 describe('batch PO', () => {
   it('buka dari orderStart sampai akhir hari orderEnd', () => {
     expect(getOpenBatch(new Date(2026, 8, 25, 0, 0))?.name).toBe(TEST_BATCH.name)
@@ -249,7 +304,7 @@ describe('aturan pengantaran', () => {
   it('kalau hanya antar yang aktif, ambil di booth ditolak', () => {
     site.fulfillmentMethods.splice(0, site.fulfillmentMethods.length, 'delivery')
     try {
-      expect(validateOrder(validForm({ method: 'pickup' }), NOW).method).toContain('belum tersedia')
+      expect(validateOrder(validForm({ method: 'pickup' }), NOW).method).toContain('tidak tersedia')
       expect(hasErrors(validateOrder(validForm({ method: 'delivery', address: 'Gedung B' }), NOW))).toBe(false)
       withProduct(TEST_DRINK.id, pickupOnly, () => {
         expect(getDeliveryConflict([drinkLine()])).not.toContain('Ambil di booth')
@@ -257,6 +312,33 @@ describe('aturan pengantaran', () => {
     } finally {
       site.fulfillmentMethods.splice(0, site.fulfillmentMethods.length, 'pickup', 'delivery')
     }
+  })
+
+  it('batch dengan metode sendiri: hanya ambil di Market Day', () => {
+    TEST_BATCH.methods = ['pickup']
+    TEST_BATCH.pickupLocation = 'Market Day'
+    try {
+      expect(validateOrder(validForm({ method: 'delivery', address: 'Gedung B' }), NOW).method).toBe(
+        'Antar tidak tersedia untuk Batch Test.',
+      )
+      expect(hasErrors(validateOrder(validForm({ method: 'pickup' }), NOW))).toBe(false)
+      expect(validateOrder(validForm({ method: '' }), NOW).method).toBe('Pilih metode: ambil di market day.')
+      expect(buildWhatsAppMessage(validForm({ method: 'pickup' }), NOW)).toContain('*Metode:* Ambil di Market Day')
+    } finally {
+      delete TEST_BATCH.methods
+      delete TEST_BATCH.pickupLocation
+    }
+  })
+
+  it('config: Batch 3 (27–29 Nov) hanya ambil di Market Day tanggal 3 Des', () => {
+    expect(CONFIG_BATCHES.find((b) => b.name === 'Batch 3')).toEqual({
+      name: 'Batch 3',
+      orderStart: '2026-11-27',
+      orderEnd: '2026-11-29',
+      fulfillmentDate: '2026-12-03',
+      methods: ['pickup'],
+      pickupLocation: 'Market Day',
+    })
   })
 
   it('produk deliverable boleh diantar asal lokasi diisi', () => {

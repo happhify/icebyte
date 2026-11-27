@@ -138,9 +138,79 @@ export function getOptionFields(ref: ItemRef): OptionField[] {
 /* Harga                                                               */
 /* ------------------------------------------------------------------ */
 
-export function getUnitPrice(ref: ItemRef): number {
-  if (ref.kind === 'bundle') return getBundle(ref.itemId)?.price ?? 0
-  return getProduct(ref.itemId)?.price ?? 0
+/** Selisih harga sebuah pilihan dibanding `product.price` (0 kalau tidak ada harga khusus). */
+export function getChoiceSurcharge(product: Product, group: OptionGroup, choice: string | undefined): number {
+  const special = choice === undefined ? undefined : group.prices?.[choice]
+  return special === undefined ? 0 : special - product.price
+}
+
+/** Harga satu produk untuk varian terpilih (key = id grup, mis. { rasa: 'Matcha' }). */
+export function getProductPrice(product: Product, choices: Record<string, string | undefined> = {}): number {
+  return product.optionGroups.reduce(
+    (price, group) => price + getChoiceSurcharge(product, group, choices[group.id]),
+    product.price,
+  )
+}
+
+/** Harga termurah & termahal sebuah produk dari semua kombinasi varian. */
+export function getProductPriceRange(product: Product): { min: number; max: number } {
+  let min = product.price
+  let max = product.price
+  for (const group of product.optionGroups) {
+    const surcharges = group.choices.map((choice) => getChoiceSurcharge(product, group, choice))
+    min += Math.min(0, ...surcharges)
+    max += Math.max(0, ...surcharges)
+  }
+  return { min, max }
+}
+
+/** Varian satu isi baris: varian tetap bundle, atau pilihan pembeli di `lineOptions`. */
+function getContentChoices(content: LineContent, lineOptions: Record<string, string> = {}): Record<string, string | undefined> {
+  return Object.fromEntries(
+    content.product.optionGroups.map((group) => [
+      group.id,
+      content.options?.[group.id] ?? lineOptions[optionKey(content.slot, group.id)],
+    ]),
+  )
+}
+
+/**
+ * Harga 1 unit baris. Produk: harga varian terpilih. Bundle: harga bundle + selisih varian
+ * berharga khusus di dalamnya (mis. Matcha +Rp2.000). Varian yang belum dipilih dihitung harga dasar.
+ */
+export function getUnitPrice(ref: ItemRef & { options?: Record<string, string> }): number {
+  const base = ref.kind === 'bundle' ? (getBundle(ref.itemId)?.price ?? 0) : 0
+  return getLineContents(ref).reduce((sum, content) => {
+    const price = getProductPrice(content.product, getContentChoices(content, ref.options))
+    const extra = ref.kind === 'bundle' ? price - content.product.price : price
+    return sum + extra * content.qty
+  }, base)
+}
+
+/** Harga bundle sebelum pembeli memilih varian (sudah termasuk varian tetap yang berharga khusus). */
+export function getBundlePrice(bundle: Bundle): number {
+  return getUnitPrice({ kind: 'bundle', itemId: bundle.id })
+}
+
+/** True kalau harga bundle bisa naik tergantung varian yang dipilih pembeli. */
+export function bundleHasChoiceSurcharge(bundle: Bundle): boolean {
+  return getLineContents({ kind: 'bundle', itemId: bundle.id }).some(({ product, options }) =>
+    product.optionGroups.some(
+      (group) => !options?.[group.id] && group.choices.some((c) => getChoiceSurcharge(product, group, c) > 0),
+    ),
+  )
+}
+
+/** "Matcha/Mangga +Rp2.000" — keterangan pilihan berharga khusus di sebuah grup, atau "" kalau tidak ada. */
+export function describeChoiceSurcharges(product: Product, group: OptionGroup): string {
+  const byAmount = new Map<number, string[]>()
+  for (const choice of group.choices) {
+    const extra = getChoiceSurcharge(product, group, choice)
+    if (extra !== 0) byAmount.set(extra, [...(byAmount.get(extra) ?? []), choice])
+  }
+  return [...byAmount]
+    .map(([extra, choices]) => `${choices.join('/')} ${extra > 0 ? '+' : '−'}${formatRupiah(Math.abs(extra))}`)
+    .join(', ')
 }
 
 /** Batas isian pesanan — dipakai form (browser) dan server, supaya pesanan yang lolos di form pasti tersimpan. */
@@ -158,13 +228,16 @@ export function calculateOrderTotal(lines: OrderLine[]): number {
   return lines.reduce((sum, line) => sum + getLineTotal(line), 0)
 }
 
-/** Harga kalau isi bundle dibeli satuan. */
+/** Harga kalau isi bundle dibeli satuan (varian bebas pilih dihitung harga dasar). */
 export function getBundleNormalPrice(bundle: Bundle): number {
-  return bundle.items.reduce((sum, item) => sum + (getProduct(item.productId)?.price ?? 0) * item.qty, 0)
+  return bundle.items.reduce((sum, item) => {
+    const product = getProduct(item.productId)
+    return sum + (product ? getProductPrice(product, item.options) : 0) * item.qty
+  }, 0)
 }
 
 export function getBundleSavings(bundle: Bundle): number {
-  return Math.max(0, getBundleNormalPrice(bundle) - bundle.price)
+  return Math.max(0, getBundleNormalPrice(bundle) - getBundlePrice(bundle))
 }
 
 /* ------------------------------------------------------------------ */
@@ -192,7 +265,10 @@ function joinNames(names: string[]): string {
 }
 
 /** Pesan error kalau ada item yang tidak bisa diantar, atau undefined kalau aman. */
-export function getDeliveryConflict(lines: ItemRef[]): string | undefined {
+export function getDeliveryConflict(
+  lines: ItemRef[],
+  methods: FulfillmentMethod[] = site.fulfillmentMethods,
+): string | undefined {
   const blockedLines = lines.filter((line) => line.itemId && !isItemDeliverable(line))
   if (blockedLines.length === 0) return undefined
 
@@ -212,7 +288,7 @@ export function getDeliveryConflict(lines: ItemRef[]): string | undefined {
 
   return `${joinNames(uniqueLabels)} tidak bisa diantar${
     availability ? ` — hanya tersedia di ${availability}` : ''
-  }. ${site.fulfillmentMethods.includes('pickup') ? `Pilih "${METHOD_LABELS.pickup}" atau hapus` : 'Hapus'} item tersebut.`
+  }. ${methods.includes('pickup') ? `Pilih "${METHOD_LABELS.pickup}" atau hapus` : 'Hapus'} item tersebut.`
 }
 
 /** Catatan kemasan (mis. topping dikemas terpisah) untuk produk yang dipesan. */
@@ -281,6 +357,25 @@ export function getNextBatch(now: Date = new Date()): PoBatch | undefined {
     .sort((a, b) => a.orderStart.localeCompare(b.orderStart))[0]
 }
 
+export function getBatchByName(name: string): PoBatch | undefined {
+  return site.batches.find((b) => b.name === name)
+}
+
+/** Metode yang dibuka untuk sebuah batch (bawaan config kalau batch tidak mengaturnya). */
+export function getBatchMethods(batch?: PoBatch): FulfillmentMethod[] {
+  return batch?.methods ?? site.fulfillmentMethods
+}
+
+/** Tempat ambil pesanan, mis. "Market Day" atau "Booth Telkom University". */
+export function getPickupLocation(batch?: PoBatch): string {
+  return batch?.pickupLocation ?? `Booth ${site.campus.name}`
+}
+
+/** "Ambil di Market Day" / "Ambil di booth" / "Antar". */
+export function getMethodLabel(method: FulfillmentMethod, batch?: PoBatch): string {
+  return method === 'pickup' && batch?.pickupLocation ? `Ambil di ${batch.pickupLocation}` : METHOD_LABELS[method]
+}
+
 /** Pesan saat tidak ada batch yang buka. */
 export function getBatchClosedMessage(now: Date = new Date()): string {
   const next = getNextBatch(now)
@@ -331,7 +426,8 @@ export function validateLine(line: OrderLine): LineErrors {
   return errors
 }
 
-export function validateOrder(form: OrderForm, now: Date = new Date()): OrderErrors {
+/** `batch` = batch tujuan pesanan (bawaan: yang sedang buka); menentukan metode yang boleh dipilih. */
+export function validateOrder(form: OrderForm, now: Date = new Date(), batch = getOpenBatch(now)): OrderErrors {
   const errors: OrderErrors = {}
 
   if (!form.name.trim()) errors.name = 'Nama wajib diisi.'
@@ -355,12 +451,13 @@ export function validateOrder(form: OrderForm, now: Date = new Date()): OrderErr
 
   if (!getOpenBatch(now)) errors.batch = getBatchClosedMessage(now)
 
+  const methods = getBatchMethods(batch)
   if (!form.method) {
-    errors.method = 'Pilih metode: ambil di booth atau antar.'
-  } else if (!site.fulfillmentMethods.includes(form.method)) {
-    errors.method = `${METHOD_LABELS[form.method]} belum tersedia.`
+    errors.method = `Pilih metode: ${methods.map((m) => getMethodLabel(m, batch).toLowerCase()).join(' atau ')}.`
+  } else if (!methods.includes(form.method)) {
+    errors.method = `${getMethodLabel(form.method, batch)} tidak tersedia${batch ? ` untuk ${batch.name}` : ''}.`
   } else if (form.method === 'delivery') {
-    const conflict = getDeliveryConflict(form.lines)
+    const conflict = getDeliveryConflict(form.lines, methods)
     if (conflict) errors.method = conflict
     if (!form.address.trim()) errors.address = 'Lokasi antar wajib diisi.'
     else if (form.address.trim().length > ORDER_LIMITS.address) {
@@ -428,7 +525,7 @@ export function buildWhatsAppMessage(
   out.push('', `*Total:* ${formatRupiah(calculateOrderTotal(form.lines))}`)
   out.push(`*Batch PO:* ${batch?.name ?? '-'}`)
   out.push(`*Tanggal ${form.method === 'delivery' ? 'antar' : 'ambil'}:* ${batch ? formatDateLong(batch.fulfillmentDate) : '-'}`)
-  out.push(`*Metode:* ${form.method ? METHOD_LABELS[form.method] : '-'}`)
+  out.push(`*Metode:* ${form.method ? getMethodLabel(form.method, batch) : '-'}`)
   const payment = site.payment.methods.join('/')
   out.push(
     proofUploaded

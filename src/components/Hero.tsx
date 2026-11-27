@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import logoMark from '../assets/logo-mark.webp'
 import { site } from '../config/site'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-import { formatRupiah } from '../lib/order'
+import { formatRupiah, getProductPriceRange } from '../lib/order'
 import { IconChat } from './Icons'
 
 function useTypewriter(text: string, speed = 110, startDelay = 400) {
@@ -26,7 +26,7 @@ const TEXTURE_CHIP: Record<string, string> = {
 export function Hero() {
   const { brand, textures, products } = site
   const typed = useTypewriter(brand.slogan)
-  const lowestPrice = Math.min(...products.map((p) => p.price))
+  const lowestPrice = Math.min(...products.map((p) => getProductPriceRange(p).min))
 
   return (
     <section id="top" aria-labelledby="hero-title" className="pixel-grid relative overflow-hidden border-b-2 border-chocolate">

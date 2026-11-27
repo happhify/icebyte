@@ -5,12 +5,14 @@ import { LineEditor } from '../components/LineEditor'
 import { ProofPicker } from '../components/ProofPicker'
 import { site } from '../config/site'
 import {
-  METHOD_LABELS,
   ORDER_LIMITS,
   buildOrderPayload,
   calculateOrderTotal,
   createLine,
   formatRupiah,
+  getBatchByName,
+  getBatchMethods,
+  getMethodLabel,
   hasErrors,
   validateOrder,
 } from '../lib/order'
@@ -27,7 +29,6 @@ interface AddOrderDialogProps {
   onError: (error: unknown) => void
 }
 
-const methods = site.fulfillmentMethods
 const admins = site.contact.whatsappAdmins
 
 export function AddOrderDialog({ open, defaultBatch, onClose, onSaved, onError }: AddOrderDialogProps) {
@@ -35,7 +36,7 @@ export function AddOrderDialog({ open, defaultBatch, onClose, onSaved, onError }
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [lines, setLines] = useState<OrderLine[]>(() => [createLine()])
-  const [method, setMethod] = useState<FulfillmentMethod | ''>(methods.length === 1 ? methods[0] : '')
+  const [chosenMethod, setMethod] = useState<FulfillmentMethod | ''>('')
   const [address, setAddress] = useState('')
   const [notes, setNotes] = useState('')
   const [proof, setProof] = useState<File | null>(null)
@@ -56,9 +57,14 @@ export function AddOrderDialog({ open, defaultBatch, onClose, onSaved, onError }
     } else if (!open && dialog.open) dialog.close()
   }, [open, defaultBatch])
 
+  // Metode mengikuti batch yang dipilih (mis. Batch 3 hanya ambil di Market Day).
+  const batchInfo = getBatchByName(batch)
+  const methods = getBatchMethods(batchInfo)
+  const method: FulfillmentMethod | '' =
+    methods.length === 1 ? methods[0] : chosenMethod && methods.includes(chosenMethod) ? chosenMethod : ''
   const form: OrderForm = { name, phone, lines, method, address, notes }
   // Batch boleh sudah tutup (pesanan chat WA bisa dicatat belakangan), jadi errors.batch diabaikan.
-  const { batch: _closed, ...errors } = submitted ? validateOrder(form) : {}
+  const { batch: _closed, ...errors } = submitted ? validateOrder(form, undefined, batchInfo) : {}
 
   const reset = () => {
     setName('')
@@ -75,7 +81,7 @@ export function AddOrderDialog({ open, defaultBatch, onClose, onSaved, onError }
     event.preventDefault()
     setSubmitted(true)
     setSavedId('')
-    const { batch: _ignored, ...current } = validateOrder(form)
+    const { batch: _ignored, ...current } = validateOrder(form, undefined, batchInfo)
     if (hasErrors(current)) return
     setBusy(true)
     setServerError('')
@@ -199,7 +205,7 @@ export function AddOrderDialog({ open, defaultBatch, onClose, onSaved, onError }
                 <option value="">Pilih…</option>
                 {methods.map((m) => (
                   <option key={m} value={m}>
-                    {METHOD_LABELS[m]}
+                    {getMethodLabel(m, batchInfo)}
                   </option>
                 ))}
               </select>

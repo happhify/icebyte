@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { site } from '../config/site'
-import { formatRupiah, optionKey } from '../lib/order'
+import { formatRupiah, getProductPrice, getProductPriceRange, optionKey } from '../lib/order'
 import type { ItemKind, Product, Texture } from '../types'
 import { IconPlus, IconTruck } from './Icons'
 import { ProductImage } from './ProductImage'
@@ -25,6 +25,9 @@ interface MenuCard {
   options: Record<string, string>
   /** Grup opsi yang tetap ditampilkan di kartu (yang dipecah jadi kartu tidak ikut). */
   groups: Product['optionGroups']
+  price: number
+  /** Harga bisa naik tergantung varian yang masih dipilih di form. */
+  priceFrom: boolean
 }
 
 /** Produk dengan `cardPerChoice` dipecah jadi satu kartu per pilihan (mis. per rasa). */
@@ -41,6 +44,7 @@ function toCards(product: Product): MenuCard[] {
         imageLabel: product.imageLabel,
         options: {},
         groups: product.optionGroups,
+        ...priceOf(product),
       },
     ]
   }
@@ -53,7 +57,16 @@ function toCards(product: Product): MenuCard[] {
     imageLabel: `${product.name} ${choice}`,
     options: { [optionKey(product.id, group.id)]: choice },
     groups: product.optionGroups.filter((g) => g.id !== group.id),
+    ...priceOf(product, { [group.id]: choice }),
   }))
+}
+
+/** Harga kartu: harga varian yang sudah pasti, "mulai" kalau varian lain masih bisa mengubah harga. */
+function priceOf(product: Product, fixed: Record<string, string> = {}): { price: number; priceFrom: boolean } {
+  const rest = { ...product, optionGroups: product.optionGroups.filter((g) => !(g.id in fixed)) }
+  const { min, max } = getProductPriceRange(rest)
+  const price = getProductPrice(product, fixed) + (min - product.price)
+  return { price, priceFrom: max > min }
 }
 
 export function Menu({ onAdd }: MenuProps) {
@@ -99,7 +112,7 @@ export function Menu({ onAdd }: MenuProps) {
 
         {/* Flex + lebar tetap (bukan grid) supaya baris terakhir yang tidak penuh tetap di tengah. */}
         <ul className={`flex flex-wrap justify-center gap-6 ${total <= 2 ? 'mx-auto max-w-4xl' : ''}`}>
-          {visible.map(({ key, product, name, description, image, imageLabel, options, groups }) => (
+          {visible.map(({ key, product, name, description, image, imageLabel, options, groups, price, priceFrom }) => (
             <li
               key={key}
               className={`card flex w-full flex-col overflow-hidden ${
@@ -148,7 +161,10 @@ export function Menu({ onAdd }: MenuProps) {
                 ) : null}
 
                 <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-                  <p className="font-display text-2xl font-bold">{formatRupiah(product.price)}</p>
+                  <p className="font-display text-2xl font-bold">
+                    {priceFrom ? <span className="font-mono text-sm font-bold text-cocoa">mulai </span> : null}
+                    {formatRupiah(price)}
+                  </p>
                   <button
                     type="button"
                     className="btn btn-secondary px-4 text-sm"

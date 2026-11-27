@@ -37,12 +37,22 @@ const delivery = {
 
 // PO dibuka per batch. Tanggal format YYYY-MM-DD; orderEnd ikut dihitung (hari terakhir masih bisa pesan).
 // Di luar semua masa batch, form PO ditutup. Tambah batch baru di bawahnya.
+// `methods` & `pickupLocation` opsional: isi kalau batch itu beda dari `fulfillmentMethods` di bawah.
 const batches: PoBatch[] = [
   { name: 'Batch 1', orderStart: '2026-10-11', orderEnd: '2026-10-14', fulfillmentDate: '2026-10-18' },
   { name: 'Batch 2', orderStart: '2026-11-20', orderEnd: '2026-11-22', fulfillmentDate: '2026-11-26' },
+  {
+    name: 'Batch 3',
+    orderStart: '2026-11-27',
+    orderEnd: '2026-11-29',
+    fulfillmentDate: '2026-12-03',
+    // Tidak ada pengantaran: semua pesanan diambil di Market Day.
+    methods: ['pickup'],
+    pickupLocation: 'Market Day',
+  },
 ]
 
-// Metode di form PO. Booth belum buka, jadi sementara hanya antar.
+// Metode bawaan di form PO (batch tanpa `methods`). Booth belum buka, jadi sementara hanya antar.
 // Kalau booth sudah buka, ubah jadi ['pickup', 'delivery'].
 const fulfillmentMethods: FulfillmentMethod[] = ['delivery']
 const hasPickup = fulfillmentMethods.includes('pickup')
@@ -64,7 +74,15 @@ const products: Product[] = [
     texture: 'sandwich',
     price: 10000,
     deliverable: true,
-    optionGroups: [{ id: 'rasa', label: 'Rasa', choices: ['Oreo Mint', 'Strawberry', 'Cokelat', 'Matcha', 'Mangga'] }],
+    optionGroups: [
+      {
+        id: 'rasa',
+        label: 'Rasa',
+        choices: ['Oreo Mint', 'Strawberry', 'Cokelat', 'Matcha', 'Mangga'],
+        // Rasa yang harganya beda dari `price`. Di bundle, selisihnya (+Rp2.000) ditambahkan per Gabin.
+        prices: { Matcha: 12000, Mangga: 12000 },
+      },
+    ],
     image: 'images/gabin.jpg',
     imageLabel: 'Es Krim Gabin',
     // Menu tampil satu kartu per rasa; foto tiap kartu = gallery dengan label rasa yang sama.
@@ -156,11 +174,17 @@ const faq: FaqItem[] = [
   },
   {
     question: 'Kapan PO dibuka dan pesanan diantar?',
-    answer: `PO dibuka per batch, dan semua pesanan satu batch ${fulfillmentVerb} di tanggal yang sama. Di luar masa PO, form ditutup — info batch berikutnya di Instagram @${contact.instagram}. Pesanan baru diproses setelah dikonfirmasi admin lewat WhatsApp.`,
-    points: batches.map(
-      (b) =>
-        `${b.name}: pesan ${tanggal(b.orderStart)}–${tanggal(b.orderEnd)}, ${hasPickup ? 'ambil/antar' : 'diantar'} ${tanggal(b.fulfillmentDate)}.`,
-    ),
+    answer: `PO dibuka per batch, dan semua pesanan satu batch diambil/diantar di tanggal yang sama. Di luar masa PO, form ditutup — info batch berikutnya di Instagram @${contact.instagram}. Pesanan baru diproses setelah dikonfirmasi admin lewat WhatsApp.`,
+    points: batches.map((b) => {
+      const methods = b.methods ?? fulfillmentMethods
+      const how = [
+        methods.includes('pickup') ? `ambil di ${b.pickupLocation ?? 'booth'}` : '',
+        methods.includes('delivery') ? 'diantar' : '',
+      ]
+        .filter(Boolean)
+        .join('/')
+      return `${b.name}: pesan ${tanggal(b.orderStart)}–${tanggal(b.orderEnd)}, ${how} ${tanggal(b.fulfillmentDate)}.`
+    }),
   },
   {
     question: 'Bayarnya pakai apa?',
@@ -225,7 +249,7 @@ export const site: SiteConfig = {
       `Dapat 1 stamp untuk setiap 1 menu yang dibeli${bundles.length > 0 ? `, termasuk isi bundle (${stampsPerBundle})` : ''}.`,
       hasPickup
         ? 'Kartu stamp gratis, minta di booth. Pesanan PO lewat WhatsApp dapat stamp saat pesanan diambil atau diantar.'
-        : 'Kartu stamp gratis, diberikan bersama pesanan pertamamu. Stamp ditambahkan saat pesanan diantar.',
+        : 'Kartu stamp gratis, diberikan bersama pesanan pertamamu. Stamp ditambahkan saat pesanan diterima.',
       `Kartu penuh (${stampsNeeded} stamp) bisa ditukar dengan 1 ${productName(stampReward)} gratis. Satu kartu untuk satu hadiah.`,
       'Stamp dan hadiah tidak bisa diuangkan, dan kartu yang hilang tidak bisa diganti.',
       `Ketentuan bisa berubah sewaktu-waktu — info terbaru di Instagram @${contact.instagram}.`,

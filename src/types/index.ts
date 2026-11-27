@@ -11,6 +11,11 @@ export interface OptionGroup {
   id: string
   label: string
   choices: string[]
+  /**
+   * Harga produk kalau pilihan ini dipilih, menggantikan `price` (key = nama pilihan).
+   * Di bundle, selisihnya dengan `price` ditambahkan ke harga bundle.
+   */
+  prices?: Record<string, number>
 }
 
 export interface Product {
@@ -87,6 +92,10 @@ export interface PoBatch {
   orderEnd: string
   /** YYYY-MM-DD, tanggal ambil/antar semua pesanan batch ini. */
   fulfillmentDate: string
+  /** Metode khusus batch ini. Kosong = pakai `fulfillmentMethods` di config. */
+  methods?: FulfillmentMethod[]
+  /** Tempat ambil pesanan batch ini, mis. "Market Day". Kosong = booth kampus. */
+  pickupLocation?: string
 }
 
 export interface WhatsAppAdmin {

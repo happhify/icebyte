@@ -3,7 +3,6 @@ import { site } from '../config/site'
 import { isPlaceholder } from '../lib/links'
 import { fileToBase64 } from '../lib/proofFile'
 import {
-  METHOD_LABELS,
   ORDER_LIMITS,
   buildOrderPayload,
   buildWhatsAppMessage,
@@ -15,11 +14,14 @@ import {
   formatDateRange,
   formatRupiah,
   getBatchClosedMessage,
+  getBatchMethods,
   getDeliveryConflict,
   getItemName,
   getLineTotal,
+  getMethodLabel,
   getOpenBatch,
   getPackagingNotes,
+  getPickupLocation,
   getUnitPrice,
   hasErrors,
   validateOrder,
@@ -82,9 +84,13 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
   const [now, setNow] = useState(() => new Date())
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const methods = site.fulfillmentMethods
+  const batch = getOpenBatch(now)
+  // Metode bisa beda per batch (mis. Batch 3 hanya ambil di Market Day).
+  const methods = getBatchMethods(batch)
+  const [chosenMethod, setMethod] = useState<FulfillmentMethod | ''>('')
   // Kalau cuma ada satu metode, langsung terpilih dan pilihannya tidak ditampilkan.
-  const [method, setMethod] = useState<FulfillmentMethod | ''>(methods.length === 1 ? methods[0] : '')
+  const method: FulfillmentMethod | '' =
+    methods.length === 1 ? methods[0] : chosenMethod && methods.includes(chosenMethod) ? chosenMethod : ''
   const [address, setAddress] = useState('')
   const [notes, setNotes] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -104,11 +110,10 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
   const admin = admins[adminIndex] ?? admins[0]
 
   const form: OrderForm = { name, phone, lines, method, address, notes }
-  const batch = getOpenBatch(now)
   const errors = submitted ? validateOrder(form, now) : {}
   const errorCount = countErrors(errors)
   // Konflik antar vs produk non-deliverable ditampilkan langsung, tanpa menunggu submit.
-  const deliveryConflict = method === 'delivery' ? getDeliveryConflict(lines) : undefined
+  const deliveryConflict = method === 'delivery' ? getDeliveryConflict(lines, methods) : undefined
   const methodError = errors.method ?? deliveryConflict
 
   const total = calculateOrderTotal(lines)
@@ -225,7 +230,13 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
           title="Pre-order sekarang"
           description={
             batch
-              ? `PO ${batch.name} dibuka ${formatDateRange(batch.orderStart, batch.orderEnd)}. Semua pesanan ${methods.includes('pickup') ? 'diambil/diantar' : 'diantar'} ${formatDateLong(batch.fulfillmentDate)}.`
+              ? `PO ${batch.name} dibuka ${formatDateRange(batch.orderStart, batch.orderEnd)}. Semua pesanan ${
+                  methods.length === 1 && methods[0] === 'pickup'
+                    ? `diambil di ${getPickupLocation(batch)}`
+                    : methods.includes('pickup')
+                      ? 'diambil/diantar'
+                      : 'diantar'
+                } ${formatDateLong(batch.fulfillmentDate)}.`
               : getBatchClosedMessage(now)
           }
         />
@@ -333,6 +344,11 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
                     Tanggal {method === 'delivery' ? 'antar' : 'ambil'}:{' '}
                     <strong>{formatDateLong(batch.fulfillmentDate)}</strong>
                   </p>
+                  {method === 'pickup' ? (
+                    <p>
+                      Tempat ambil: <strong>{getPickupLocation(batch)}</strong>
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <p
@@ -365,9 +381,9 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
                           aria-invalid={methodError ? true : undefined}
                         />
                         <span>
-                          <span className="block font-semibold">{METHOD_LABELS[value]}</span>
+                          <span className="block font-semibold">{getMethodLabel(value, batch)}</span>
                           <span className="block text-sm text-cocoa">
-                            {value === 'pickup' ? `Booth ${site.campus.name}` : `Area ${site.delivery.area}`}
+                            {value === 'pickup' ? getPickupLocation(batch) : `Area ${site.delivery.area}`}
                           </span>
                         </span>
                       </label>
