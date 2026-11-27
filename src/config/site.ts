@@ -46,9 +46,9 @@ const batches: PoBatch[] = [
     orderStart: '2026-11-27',
     orderEnd: '2026-11-29',
     fulfillmentDate: '2026-12-03',
-    // Tidak ada pengantaran: semua pesanan diambil di Market Day.
+    // Tidak ada pengantaran: semua pesanan diambil di Market Day, Lapangan GSG.
     methods: ['pickup'],
-    pickupLocation: 'Market Day',
+    pickupLocation: 'Market Day (Lapangan GSG)',
   },
 ]
 

@@ -330,14 +330,14 @@ describe('aturan pengantaran', () => {
     }
   })
 
-  it('config: Batch 3 (27–29 Nov) hanya ambil di Market Day tanggal 3 Des', () => {
+  it('config: Batch 3 (27–29 Nov) hanya ambil di Market Day Lapangan GSG tanggal 3 Des', () => {
     expect(CONFIG_BATCHES.find((b) => b.name === 'Batch 3')).toEqual({
       name: 'Batch 3',
       orderStart: '2026-11-27',
       orderEnd: '2026-11-29',
       fulfillmentDate: '2026-12-03',
       methods: ['pickup'],
-      pickupLocation: 'Market Day',
+      pickupLocation: 'Market Day (Lapangan GSG)',
     })
   })
 
