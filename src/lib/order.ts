@@ -524,7 +524,7 @@ export function buildWhatsAppMessage(
 
   out.push('', `*Total:* ${formatRupiah(calculateOrderTotal(form.lines))}`)
   out.push(`*Batch PO:* ${batch?.name ?? '-'}`)
-  out.push(`*Tanggal ${form.method === 'delivery' ? 'antar' : 'ambil'}:* ${batch ? formatDateLong(batch.fulfillmentDate) : '-'}`)
+  out.push(`*Tanggal ${form.method === 'delivery' ? 'pengantaran' : 'pengambilan'}:* ${batch ? formatDateLong(batch.fulfillmentDate) : '-'}`)
   out.push(`*Metode:* ${form.method ? getMethodLabel(form.method, batch) : '-'}`)
   const payment = site.payment.methods.join('/')
   out.push(

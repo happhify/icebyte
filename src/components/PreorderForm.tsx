@@ -341,12 +341,12 @@ export function PreorderForm({ lines, onLinesChange, notice }: PreorderFormProps
                     PO {batch.name} · {formatDateRange(batch.orderStart, batch.orderEnd)}
                   </p>
                   <p className="mt-1">
-                    Tanggal {method === 'delivery' ? 'antar' : 'ambil'}:{' '}
+                    Tanggal {method === 'delivery' ? 'pengantaran' : 'pengambilan'}:{' '}
                     <strong>{formatDateLong(batch.fulfillmentDate)}</strong>
                   </p>
                   {method === 'pickup' ? (
                     <p>
-                      Tempat ambil: <strong>{getPickupLocation(batch)}</strong>
+                      Tempat pengambilan: <strong>{getPickupLocation(batch)}</strong>
                     </p>
                   ) : null}
                 </div>

@@ -468,7 +468,7 @@ describe('pesan WhatsApp', () => {
     expect(message).toContain(`2. ${TEST_BUNDLE.name} (bundle)`)
     expect(message).toContain(`*Total:* ${formatRupiah(calculateOrderTotal(form.lines))}`)
     expect(message).toContain('*Batch PO:* Batch Test')
-    expect(message).toContain('*Tanggal ambil:* Sabtu, 3 Oktober 2026')
+    expect(message).toContain('*Tanggal pengambilan:* Sabtu, 3 Oktober 2026')
     expect(message).toContain('*Metode:* Ambil di booth')
     expect(message).toContain('*Catatan:* Saus #1 + ekstra 50%? Makasih')
   })
@@ -482,7 +482,7 @@ describe('pesan WhatsApp', () => {
   it('menyertakan lokasi antar kalau metode antar', () => {
     const msg = buildWhatsAppMessage(validForm({ method: 'delivery', address: 'Kos Melati No. 3' }), NOW)
     expect(msg).toContain('*Metode:* Antar')
-    expect(msg).toContain('*Tanggal antar:* Sabtu, 3 Oktober 2026')
+    expect(msg).toContain('*Tanggal pengantaran:* Sabtu, 3 Oktober 2026')
     expect(msg).toContain('*Lokasi antar:* Kos Melati No. 3')
   })
 
